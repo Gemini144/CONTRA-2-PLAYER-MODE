@@ -1,0 +1,158 @@
+import pygame
+import random
+
+pygame.init()
+
+# Screen
+WIDTH, HEIGHT = 1000, 500
+screen = pygame.display.set_mode((WIDTH, HEIGHT))
+pygame.display.set_caption("Contra - 2 Player Mode")
+
+clock = pygame.time.Clock()
+FPS = 60
+
+# Colors
+WHITE = (255, 255, 255)
+RED = (255, 60, 60)
+BLUE = (60, 150, 255)
+GREEN = (50, 220, 50)
+BLACK = (0, 0, 0)
+
+# Player class
+class Player:
+    def __init__(self, x, color, controls):
+        self.rect = pygame.Rect(x, HEIGHT - 90, 40, 60)
+        self.color = color
+        self.speed = 5
+        self.jump_power = 15
+        self.gravity = 1
+        self.vel_y = 0
+        self.on_ground = True
+        self.controls = controls
+        self.bullets = []
+
+    def move(self, keys):
+        if keys[self.controls["left"]]:
+            self.rect.x -= self.speed
+        if keys[self.controls["right"]]:
+            self.rect.x += self.speed
+
+        if keys[self.controls["jump"]] and self.on_ground:
+            self.vel_y = -self.jump_power
+            self.on_ground = False
+
+        if keys[self.controls["shoot"]]:
+            if len(self.bullets) < 5:
+                self.bullets.append(
+                    pygame.Rect(self.rect.right, self.rect.centery - 4, 12, 4)
+                )
+
+        # Gravity
+        self.vel_y += self.gravity
+        self.rect.y += self.vel_y
+
+        if self.rect.bottom >= HEIGHT - 20:
+            self.rect.bottom = HEIGHT - 20
+            self.vel_y = 0
+            self.on_ground = True
+
+    def update_bullets(self):
+        for bullet in self.bullets[:]:
+            bullet.x += 10
+            if bullet.x > WIDTH:
+                self.bullets.remove(bullet)
+
+    def draw(self):
+        pygame.draw.rect(screen, self.color, self.rect)
+        for bullet in self.bullets:
+            pygame.draw.rect(screen, RED, bullet)
+
+# Enemy
+class Enemy:
+    def __init__(self):
+        self.rect = pygame.Rect(WIDTH, HEIGHT - 80, 40, 50)
+
+    def move(self):
+        self.rect.x -= 3
+
+    def draw(self):
+        pygame.draw.rect(screen, GREEN, self.rect)
+
+# Players
+p1_controls = {
+    "left": pygame.K_a,
+    "right": pygame.K_d,
+    "jump": pygame.K_w,
+    "shoot": pygame.K_SPACE
+}
+
+p2_controls = {
+    "left": pygame.K_LEFT,
+    "right": pygame.K_RIGHT,
+    "jump": pygame.K_UP,
+    "shoot": pygame.K_RCTRL
+}
+
+player1 = Player(100, WHITE, p1_controls)
+player2 = Player(200, BLUE, p2_controls)
+
+enemies = []
+enemy_timer = 0
+
+# Game Loop
+running = True
+while running:
+    clock.tick(FPS)
+    screen.fill(BLACK)
+
+    for event in pygame.event.get():
+        if event.type == pygame.QUIT:
+            running = False
+
+    keys = pygame.key.get_pressed()
+
+    # Update players
+    player1.move(keys)
+    player2.move(keys)
+
+    player1.update_bullets()
+    player2.update_bullets()
+
+    # Spawn enemies
+    enemy_timer += 1
+    if enemy_timer > 80:
+        enemies.append(Enemy())
+        enemy_timer = 0
+
+    # Update enemies
+    for enemy in enemies[:]:
+        enemy.move()
+
+        for bullet in player1.bullets + player2.bullets:
+            if enemy.rect.colliderect(bullet):
+                enemies.remove(enemy)
+                if bullet in player1.bullets:
+                    player1.bullets.remove(bullet)
+                else:
+                    player2.bullets.remove(bullet)
+                break
+
+        if enemy.rect.colliderect(player1.rect) or enemy.rect.colliderect(player2.rect):
+            running = False
+
+        if enemy.rect.x < -50:
+            enemies.remove(enemy)
+
+    # Ground
+    pygame.draw.rect(screen, GREEN, (0, HEIGHT - 20, WIDTH, 20))
+
+    # Draw everything
+    player1.draw()
+    player2.draw()
+
+    for enemy in enemies:
+        enemy.draw()
+
+    pygame.display.update()
+
+pygame.quit()
